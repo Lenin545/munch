@@ -46,20 +46,46 @@
 
   /* Productos */
   .lista { padding: 4px 16px 0; display: grid; gap: 10px; }
-  .cat-titulo { font-size: 13px; font-weight: 700; color: var(--gris); text-transform: uppercase;
-                letter-spacing: .04em; margin: 12px 2px 0; }
-  .prod { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--borde);
-          border-radius: 16px; padding: 10px; }
-  .prod.agotado { opacity: .6; }
-  .foto { width: 72px; height: 72px; border-radius: 12px; flex: none; background: var(--naranja-suave);
-          display: flex; align-items: center; justify-content: center; font-size: 34px; overflow: hidden; }
-  .foto img { width: 100%; height: 100%; object-fit: cover; }
+  .cat-titulo { font-size: 18px; font-weight: 800; color: var(--cafe); margin: 14px 2px -2px; }
+  /* Cada categoría es una sola tarjeta, como la hoja de una carta */
+  .seccion { background: #fff; border: 1px solid var(--borde); border-radius: 16px; padding: 2px 16px; }
+  .prod { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px dashed var(--borde); }
+  .prod:first-child { border-top: 0; }
+  .prod.agotado .nombre, .prod.agotado .precio { color: var(--gris); }
+  .prod.agotado .nombre { text-decoration: line-through; }
+  .foto { width: 64px; height: 64px; border-radius: 10px; flex: none; overflow: hidden; background: var(--naranja-suave); }
+  .foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .info { flex: 1; min-width: 0; }
-  .nombre { font-weight: 700; overflow-wrap: anywhere; }
-  .precio { color: var(--naranja); font-weight: 700; margin-top: 2px; }
-  .etiqueta { font-size: 12px; color: var(--gris); font-weight: 600; margin-top: 2px; }
-  .unidad { font-size: 13px; font-weight: 600; color: var(--gris); }
-  .desc { font-size: 13px; color: var(--gris); margin-top: 3px; line-height: 1.35; overflow-wrap: anywhere; }
+  .linea { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .nombre { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+  .precio { color: var(--naranja); font-weight: 800; font-size: 16px; white-space: nowrap; text-align: right; }
+  .unidad { display: block; font-size: 12px; font-weight: 600; color: var(--gris); }
+  .etiqueta { display: inline-block; margin-top: 6px; font-size: 11px; font-weight: 700; color: var(--rojo);
+              border: 1px solid var(--rojo); border-radius: 999px; padding: 1px 8px; }
+  .desc { font-size: 13px; color: var(--gris); margin-top: 2px; line-height: 1.35; overflow-wrap: anywhere; }
+  .prod { cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 10px; }
+  .prod:active { background: var(--crema); }
+  .prod:focus-visible { outline: 2px solid var(--naranja); outline-offset: 2px; }
+  .ayuda { font-size: 13px; color: var(--gris); padding: 0 18px 2px; }
+
+  /* Detalle de un producto: hoja que sube desde abajo, con letra grande */
+  .fondo { position: fixed; inset: 0; z-index: 20; background: rgba(59, 47, 37, .45);
+           display: flex; align-items: flex-end; justify-content: center; animation: aparecer .15s ease-out; }
+  .hoja { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: #fff;
+          border-radius: 24px 24px 0 0; padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
+          animation: subir .2s ease-out; }
+  .agarre { width: 40px; height: 5px; border-radius: 3px; background: var(--borde); margin: 0 auto 16px; }
+  .hoja-foto { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 16px; margin-bottom: 16px; }
+  .hoja-cat { font-size: 13px; font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; }
+  .hoja-nombre { font-size: 26px; font-weight: 800; line-height: 1.2; margin-top: 4px; overflow-wrap: anywhere; }
+  .hoja-precio { margin-top: 10px; font-size: 32px; font-weight: 800; color: var(--naranja); }
+  .hoja-unidad { font-size: 17px; font-weight: 700; color: var(--gris); margin-left: 6px; }
+  .hoja-desc { margin-top: 12px; font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
+  .hoja .etiqueta { font-size: 13px; margin-top: 12px; }
+  .hoja .boton { margin-top: 22px; }
+  @keyframes subir { from { transform: translateY(40px); opacity: 0; } }
+  @keyframes aparecer { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .fondo, .hoja { animation: none; } }
 
   /* Botón (Reintentar) */
   .boton { display: flex; align-items: center; justify-content: center; width: 100%; height: 52px;
@@ -92,7 +118,6 @@
 const SUPABASE_URL = 'https://cwreabspsjsjyatqfmue.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_ZDrkawFyEsDSJzQYMBow8A_AHuejOW-'; // PUBLICABLE
 
-const ICONOS = { beef: '🌮', pizza: '🍕', glass: '🥤', sandwich: '🥪', utensils: '🍽️', cookie: '🍪' };
 
 // ===================== Estado =====================
 const token = new URLSearchParams(location.search).get('t') || '';
@@ -166,29 +191,70 @@ function encabezado() {
       el('span', { class: 'pill' }, 'Menú')));
 }
 
+// Solo se muestra la foto real que subió el dueño. Sin foto no se dibuja ningún ícono:
+// el producto queda como en una carta impresa (nombre, descripción y precio).
 function foto(p) {
+  if (!(p.foto_url && /^https:\/\//i.test(p.foto_url))) return null;
   const caja = el('div', { class: 'foto' });
-  if (p.color && /^#[0-9a-f]{3,8}$/i.test(p.color)) caja.style.background = p.color;
-  if (p.foto_url && /^https:\/\//i.test(p.foto_url)) {
-    const img = el('img', { src: p.foto_url, alt: '', loading: 'lazy' });
-    img.addEventListener('error', () => { img.remove(); caja.textContent = ICONOS[p.icono] || '🍽️'; });
-    caja.append(img);
-  } else {
-    caja.textContent = ICONOS[p.icono] || '🍽️';
-  }
+  const img = el('img', { src: p.foto_url, alt: p.nombre, loading: 'lazy' });
+  img.addEventListener('error', () => caja.remove()); // si la foto no carga, se quita el recuadro
+  caja.append(img);
   return caja;
 }
 
+// Detalle de un producto en grande (por si no alcanzan a leer la carta).
+// Se cierra con el botón, tocando afuera, con Esc o con el botón Atrás del celular.
+let detalle = null;
+function quitarDetalle() {
+  if (!detalle) return;
+  detalle.remove();
+  detalle = null;
+  document.body.style.overflow = '';
+}
+const cerrarDetalle = () => (history.state && history.state.detalle ? history.back() : quitarDetalle());
+window.addEventListener('popstate', quitarDetalle);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && detalle) cerrarDetalle(); });
+
+function abrirDetalle(p) {
+  quitarDetalle();
+  const conFoto = p.foto_url && /^https:\/\//i.test(p.foto_url);
+  const botonCerrar = el('button', { class: 'boton borde', onclick: cerrarDetalle }, 'Cerrar');
+  const hoja = el('div', { class: 'hoja', role: 'dialog', 'aria-modal': 'true', 'aria-label': p.nombre },
+    el('div', { class: 'agarre' }),
+    conFoto ? el('img', { class: 'hoja-foto', src: p.foto_url, alt: p.nombre }) : null,
+    el('div', { class: 'hoja-cat' }, p.categoria),
+    el('h2', { class: 'hoja-nombre' }, p.nombre),
+    el('div', { class: 'hoja-precio' }, dinero(p.precio),
+      p.unidad ? el('span', { class: 'hoja-unidad' }, `por ${String(p.unidad).toLowerCase()}`) : null),
+    p.descripcion ? el('p', { class: 'hoja-desc' }, p.descripcion) : null,
+    p.disponible ? null : el('span', { class: 'etiqueta' }, 'Agotado por ahora'),
+    botonCerrar);
+  const fondo = el('div', { class: 'fondo', onclick: (e) => { if (e.target === fondo) cerrarDetalle(); } }, hoja);
+  document.body.append(fondo);
+  document.body.style.overflow = 'hidden';
+  detalle = fondo;
+  history.pushState({ detalle: true }, '');
+  botonCerrar.focus();
+}
+
 function tarjetaProducto(p) {
-  return el('div', { class: 'prod' + (p.disponible ? '' : ' agotado') },
+  return el('div', {
+    class: 'prod' + (p.disponible ? '' : ' agotado'),
+    role: 'button',
+    tabindex: '0',
+    'aria-label': `${p.nombre}, ver detalle`,
+    onclick: () => abrirDetalle(p),
+    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirDetalle(p); } },
+  },
     foto(p),
     el('div', { class: 'info' },
-      el('div', { class: 'nombre' }, p.nombre),
+      el('div', { class: 'linea' },
+        el('div', { class: 'nombre' }, p.nombre),
+        // "$15.00 / por pieza": así nadie confunde el precio de una pieza con el de una orden
+        el('div', { class: 'precio' }, dinero(p.precio),
+          p.unidad ? el('span', { class: 'unidad' }, `por ${String(p.unidad).toLowerCase()}`) : null)),
       p.descripcion ? el('div', { class: 'desc' }, p.descripcion) : null,
-      // "$15.00 / pieza": así nadie confunde el precio de una pieza con el de una orden
-      el('div', { class: 'precio' }, dinero(p.precio),
-        p.unidad ? el('span', { class: 'unidad' }, ` / ${String(p.unidad).toLowerCase()}`) : null),
-      p.disponible ? null : el('div', { class: 'etiqueta' }, 'Agotado')));
+      p.disponible ? null : el('span', { class: 'etiqueta' }, 'Agotado')));
 }
 
 function vistaMenu() {
@@ -208,12 +274,16 @@ function vistaMenu() {
   } else {
     for (const c of categoria === 'Todo' ? conProductos : [categoria]) {
       if (categoria === 'Todo') lista.append(el('h3', { class: 'cat-titulo' }, c));
-      productos().filter((p) => p.categoria === c).forEach((p) => lista.append(tarjetaProducto(p)));
+      const seccion = el('section', { class: 'seccion' });
+      productos().filter((p) => p.categoria === c).forEach((p) => seccion.append(tarjetaProducto(p)));
+      lista.append(seccion);
     }
   }
 
   return [
-    encabezado(), chips, lista,
+    encabezado(), chips,
+    productos().length ? el('p', { class: 'ayuda' }, 'Toca un producto para verlo en grande.') : null,
+    lista,
     el('p', { class: 'pie' }, '¿Listo para ordenar? Avísale al personal del local.'),
     el('p', { class: 'marca' }, 'Hecho con Munch'),
   ];
