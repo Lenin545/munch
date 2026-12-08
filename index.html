@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#E5531F">
+<title>Munch · Menú</title>
+<link rel="icon" href="logo.png">
+<!--
+  Munch · página del menú (un QR para todo el local)
+  - Se abre con:  https://TU-USUARIO.github.io/munch/?t=CODIGO_DEL_QR
+  - Es SOLO para consultar el menú: los comensales no hacen pedidos aquí
+    (los pedidos los toman el dueño y los empleados en la app).
+  - Solo habla con Supabase por una función del servidor, menu_qr, que revisa que el
+    QR siga vigente y regresa el menú. Esta página no puede cambiar nada.
+  - La clave de abajo es la PUBLICABLE (puede ir aquí). NUNCA pongas la clave secret / service_role.
+-->
+<style>
+  :root {
+    --naranja: #E5531F; --naranja-suave: #FFE7DB; --amarillo: #FFB400;
+    --crema: #FFF5E6; --cafe: #3B2F25; --gris: #8A7B6B; --borde: #EADFD0;
+    --verde: #3A8F4B; --verde-suave: #DFF0DF; --rojo: #C62839;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--crema); color: var(--cafe); }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; line-height: 1.4; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  .app { max-width: 560px; margin: 0 auto; min-height: 100vh; }
+
+  /* Encabezado */
+  .top { background: var(--naranja); color: #fff; padding: 20px 16px 22px; border-radius: 0 0 24px 24px;
+         display: flex; align-items: center; gap: 14px; }
+  .top img { width: 56px; height: 56px; border-radius: 50%; background: #fff; border: 3px solid var(--amarillo); flex: none; }
+  .top h1 { font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+  .pill { display: inline-block; margin-top: 6px; background: rgba(255,255,255,.2); padding: 3px 10px;
+          border-radius: 999px; font-size: 13px; font-weight: 600; }
+
+  /* Categorías */
+  .chips { position: sticky; top: 0; z-index: 5; background: var(--crema); display: flex; gap: 8px;
+           overflow-x: auto; padding: 14px 16px 10px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; height: 36px; padding: 0 16px; border-radius: 18px; border: 1px solid var(--borde);
+          background: #fff; font-weight: 600; font-size: 14px; color: var(--gris); }
+  .chip.on { background: var(--naranja); border-color: var(--naranja); color: #fff; }
+
+  /* Productos */
+  .lista { padding: 4px 16px 0; display: grid; gap: 10px; }
+  .cat-titulo { font-size: 13px; font-weight: 700; color: var(--gris); text-transform: uppercase;
+                letter-spacing: .04em; margin: 12px 2px 0; }
+  .prod { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--borde);
+          border-radius: 16px; padding: 10px; }
+  .prod.agotado { opacity: .6; }
+  .foto { width: 72px; height: 72px; border-radius: 12px; flex: none; background: var(--naranja-suave);
+          display: flex; align-items: center; justify-content: center; font-size: 34px; overflow: hidden; }
+  .foto img { width: 100%; height: 100%; object-fit: cover; }
+  .info { flex: 1; min-width: 0; }
+  .nombre { font-weight: 700; overflow-wrap: anywhere; }
+  .precio { color: var(--naranja); font-weight: 700; margin-top: 2px; }
+  .etiqueta { font-size: 12px; color: var(--gris); font-weight: 600; margin-top: 2px; }
+  .unidad { font-size: 13px; font-weight: 600; color: var(--gris); }
+  .desc { font-size: 13px; color: var(--gris); margin-top: 3px; line-height: 1.35; overflow-wrap: anywhere; }
+
+  /* Botón (Reintentar) */
+  .boton { display: flex; align-items: center; justify-content: center; width: 100%; height: 52px;
+           border-radius: 14px; background: var(--naranja); color: #fff; font-weight: 700; font-size: 16px; }
+  .boton.borde { background: #fff; color: var(--naranja); border: 1.5px solid var(--naranja); }
+
+  /* Pantallas de estado (cargando, expirado, error) */
+  .estado { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 32px 24px; gap: 12px; }
+  .estado img { width: 96px; height: 96px; border-radius: 50%; border: 4px solid var(--amarillo); background: #fff; }
+  .estado .icono { font-size: 56px; }
+  .estado h2 { font-size: 22px; }
+  .estado p { color: var(--gris); max-width: 340px; }
+  .estado .boton { max-width: 320px; margin-top: 8px; }
+  .giro { width: 36px; height: 36px; border: 4px solid var(--naranja-suave); border-top-color: var(--naranja);
+          border-radius: 50%; animation: giro .8s linear infinite; }
+  @keyframes giro { to { transform: rotate(360deg); } }
+  .pie { text-align: center; font-size: 13px; color: var(--gris); padding: 20px 16px 8px; }
+  .marca { text-align: center; font-size: 12px; color: var(--gris); padding-bottom: 16px; }
+  .vacio { text-align: center; color: var(--gris); padding: 40px 16px; }
+</style>
+</head>
+<body>
+<div id="app" class="app"></div>
+
+<script>
+'use strict';
+
+// ===================== Configuración =====================
+const SUPABASE_URL = 'https://cwreabspsjsjyatqfmue.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_ZDrkawFyEsDSJzQYMBow8A_AHuejOW-'; // PUBLICABLE
+
+const ICONOS = { beef: '🌮', pizza: '🍕', glass: '🥤', sandwich: '🥪', utensils: '🍽️', cookie: '🍪' };
+
+// ===================== Estado =====================
+const token = new URLSearchParams(location.search).get('t') || '';
+
+let menu = null;            // lo que regresa menu_qr
+let vista = 'cargando';     // cargando | menu | expirado | error | sin-qr
+let categoria = 'Todo';
+let mensajeError = '';
+
+// ===================== Utilidades =====================
+const dinero = (n) =>
+  new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(Number(n) || 0);
+
+// Crea elementos SIN innerHTML (los textos del menú nunca se interpretan como HTML)
+function el(tag, props, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k in e) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (const h of hijos.flat()) {
+    if (h == null || h === false) continue;
+    e.append(h instanceof Node ? h : document.createTextNode(String(h)));
+  }
+  return e;
+}
+
+// Llama una función del servidor (RPC de Supabase)
+async function rpc(nombre, args) {
+  let r;
+  try {
+    r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${nombre}`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+  } catch (e) {
+    throw Object.assign(new Error('Sin conexión. Revisa tu internet e intenta de nuevo.'), { sinConexion: true });
+  }
+  const datos = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((datos && (datos.message || datos.hint)) || `Error ${r.status} del servidor`);
+  return datos;
+}
+
+const productos = () => (menu ? menu.productos : []);
+// ===================== Servidor =====================
+async function cargarMenu() {
+  if (!token) { vista = 'sin-qr'; pintar(); return; }
+  vista = 'cargando'; pintar();
+  try {
+    const r = await rpc('menu_qr', { p_token: token });
+    if (!r || r.estado !== 'ok') { vista = 'expirado'; pintar(); return; }
+    menu = r;
+    vista = 'menu';
+  } catch (e) {
+    mensajeError = e.message;
+    vista = 'error';
+  }
+  pintar();
+}
+
+// ===================== Pantallas =====================
+function encabezado() {
+  return el('header', { class: 'top' },
+    el('img', { src: 'logo.png', alt: 'Munch' }),
+    el('div', null,
+      el('h1', null, menu.local),
+      el('span', { class: 'pill' }, 'Menú')));
+}
+
+function foto(p) {
+  const caja = el('div', { class: 'foto' });
+  if (p.color && /^#[0-9a-f]{3,8}$/i.test(p.color)) caja.style.background = p.color;
+  if (p.foto_url && /^https:\/\//i.test(p.foto_url)) {
+    const img = el('img', { src: p.foto_url, alt: '', loading: 'lazy' });
+    img.addEventListener('error', () => { img.remove(); caja.textContent = ICONOS[p.icono] || '🍽️'; });
+    caja.append(img);
+  } else {
+    caja.textContent = ICONOS[p.icono] || '🍽️';
+  }
+  return caja;
+}
+
+function tarjetaProducto(p) {
+  return el('div', { class: 'prod' + (p.disponible ? '' : ' agotado') },
+    foto(p),
+    el('div', { class: 'info' },
+      el('div', { class: 'nombre' }, p.nombre),
+      p.descripcion ? el('div', { class: 'desc' }, p.descripcion) : null,
+      // "$15.00 / pieza": así nadie confunde el precio de una pieza con el de una orden
+      el('div', { class: 'precio' }, dinero(p.precio),
+        p.unidad ? el('span', { class: 'unidad' }, ` / ${String(p.unidad).toLowerCase()}`) : null),
+      p.disponible ? null : el('div', { class: 'etiqueta' }, 'Agotado')));
+}
+
+function vistaMenu() {
+  // Categorías: las del local primero y luego cualquiera que solo exista en productos
+  const cats = [...menu.categorias];
+  for (const p of productos()) if (!cats.includes(p.categoria)) cats.push(p.categoria);
+  const conProductos = cats.filter((c) => productos().some((p) => p.categoria === c));
+  if (categoria !== 'Todo' && !conProductos.includes(categoria)) categoria = 'Todo';
+
+  const chips = el('nav', { class: 'chips' },
+    ['Todo', ...conProductos].map((c) =>
+      el('button', { class: 'chip' + (c === categoria ? ' on' : ''), onclick: () => { categoria = c; pintar(); } }, c)));
+
+  const lista = el('main', { class: 'lista' });
+  if (productos().length === 0) {
+    lista.append(el('p', { class: 'vacio' }, 'Este local todavía no tiene productos en su menú.'));
+  } else {
+    for (const c of categoria === 'Todo' ? conProductos : [categoria]) {
+      if (categoria === 'Todo') lista.append(el('h3', { class: 'cat-titulo' }, c));
+      productos().filter((p) => p.categoria === c).forEach((p) => lista.append(tarjetaProducto(p)));
+    }
+  }
+
+  return [
+    encabezado(), chips, lista,
+    el('p', { class: 'pie' }, '¿Listo para ordenar? Avísale al personal del local.'),
+    el('p', { class: 'marca' }, 'Hecho con Munch'),
+  ];
+}
+
+function pantallaEstado({ icono, titulo, texto, boton, extra }) {
+  return el('section', { class: 'estado' },
+    icono ? el('div', { class: 'icono' }, icono) : el('img', { src: 'logo.png', alt: 'Munch' }),
+    el('h2', null, titulo),
+    texto ? el('p', null, texto) : null,
+    extra || null,
+    boton ? el('button', { class: 'boton' + (boton.borde ? ' borde' : ''), onclick: boton.accion }, boton.texto) : null);
+}
+
+function pintar() {
+  const app = document.getElementById('app');
+  let contenido;
+  if (vista === 'cargando') {
+    contenido = el('section', { class: 'estado' }, el('div', { class: 'giro' }), el('p', null, 'Cargando el menú…'));
+  } else if (vista === 'menu') {
+    contenido = vistaMenu();
+  } else if (vista === 'expirado') {
+    contenido = pantallaEstado({
+      icono: '⌛',
+      titulo: 'Menú expirado',
+      texto: 'Este código QR ya no está activo. Pide al personal del local un QR nuevo para ver el menú.',
+    });
+  } else if (vista === 'sin-qr') {
+    contenido = pantallaEstado({
+      titulo: 'Escanea el QR del local',
+      texto: 'Para ver el menú, escanea el código QR que está en tu mesa o en el mostrador.',
+    });
+  } else {
+    contenido = pantallaEstado({
+      icono: '📶',
+      titulo: 'No se pudo cargar el menú',
+      texto: mensajeError,
+      boton: { texto: 'Reintentar', accion: cargarMenu },
+    });
+  }
+  app.replaceChildren(...[contenido].flat().filter(Boolean));
+}
+
+cargarMenu();
+</script>
+</body>
+</html>
