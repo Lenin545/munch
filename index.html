@@ -91,6 +91,15 @@
   .boton { display: flex; align-items: center; justify-content: center; width: 100%; height: 52px;
            border-radius: 14px; background: var(--naranja); color: #fff; font-weight: 700; font-size: 16px; }
   .boton.borde { background: #fff; color: var(--naranja); border: 1.5px solid var(--naranja); }
+  .boton:disabled { opacity: .55; }
+
+  /* Barra fija "Estoy listo para ordenar" (solo con el QR de una mesa) */
+  .barra-llamar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--crema);
+                  border-top: 1px solid var(--borde); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .barra-llamar .boton { max-width: 560px; margin: 0 auto; }
+  .barra-llamar .msg { text-align: center; font-size: 13px; color: var(--gris); margin-top: 6px; min-height: 18px; }
+  .barra-llamar .msg.ok { color: var(--verde, #2f7d4f); font-weight: 700; }
+  .espacio-barra { height: 120px; }
 
   /* Pantallas de estado (cargando, expirado, error) */
   .estado { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -126,6 +135,10 @@ let menu = null;            // lo que regresa menu_qr
 let vista = 'cargando';     // cargando | menu | expirado | error | sin-qr
 let categoria = 'Todo';
 let mensajeError = '';
+let barra = null;           // barra "Estoy listo para ordenar"
+let avisoHasta = 0;         // hasta cuándo no se puede volver a avisar (ms)
+let avisoTexto = '';
+let avisoOk = false;
 
 // ===================== Utilidades =====================
 const dinero = (n) =>
@@ -188,7 +201,7 @@ function encabezado() {
     el('img', { src: 'logo.png', alt: 'Munch' }),
     el('div', null,
       el('h1', null, menu.local),
-      el('span', { class: 'pill' }, 'Menú')));
+      el('span', { class: 'pill' }, menu.mesa ? `Mesa ${menu.mesa}` : 'Menú')));
 }
 
 // Solo se muestra la foto real que subió el dueño. Sin foto no se dibuja ningún ícono:
@@ -284,9 +297,72 @@ function vistaMenu() {
     encabezado(), chips,
     productos().length ? el('p', { class: 'ayuda' }, 'Toca un producto para verlo en grande.') : null,
     lista,
-    el('p', { class: 'pie' }, '¿Listo para ordenar? Avísale al personal del local.'),
+    menu.mesa ? null : el('p', { class: 'pie' }, '¿Listo para ordenar? Avísale al personal del local.'),
     el('p', { class: 'marca' }, 'Hecho con Munch'),
+    menu.mesa ? el('div', { class: 'espacio-barra' }) : null,
+    menu.mesa ? barraLlamar() : null,
   ];
+}
+
+// ===================== "Estoy listo para ordenar" =====================
+// Solo existe con el QR de una mesa. Avisa al personal en la app; la misma mesa puede
+// volver a avisar 2 minutos después (el servidor también lo controla).
+const CLAVE_AVISO = `munch_aviso_${token}`;
+try { avisoHasta = Number(localStorage.getItem(CLAVE_AVISO)) || 0; } catch (e) { avisoHasta = 0; }
+
+function barraLlamar() {
+  const boton = el('button', { class: 'boton', onclick: llamarMesero });
+  const msg = el('div', { class: 'msg' });
+  barra = el('div', { class: 'barra-llamar' }, boton, msg);
+  actualizarBarra();
+  return barra;
+}
+
+function actualizarBarra() {
+  if (!barra) return;
+  const [boton, msg] = barra.children;
+  const faltan = Math.ceil((avisoHasta - Date.now()) / 1000);
+  if (faltan > 0) {
+    boton.disabled = true;
+    const m = Math.floor(faltan / 60), s = String(faltan % 60).padStart(2, '0');
+    boton.textContent = `Ya avisamos · otra vez en ${m}:${s}`;
+    msg.textContent = avisoTexto || 'Ya avisamos al personal. En un momento te atienden.';
+  } else {
+    boton.disabled = false;
+    boton.textContent = 'Estoy listo para ordenar';
+    msg.textContent = avisoOk ? '' : avisoTexto;
+    avisoTexto = avisoOk ? '' : avisoTexto;
+  }
+  msg.className = 'msg' + (avisoOk && faltan > 0 ? ' ok' : '');
+}
+setInterval(actualizarBarra, 1000);
+
+async function llamarMesero() {
+  if (!barra) return;
+  const [boton] = barra.children;
+  boton.disabled = true;
+  boton.textContent = 'Avisando…';
+  try {
+    const r = await rpc('llamar_mesero', { p_token: token });
+    if (r && (r.estado === 'ok' || r.estado === 'ya-avisado')) {
+      const segundos = r.estado === 'ok' ? 120 : Math.max(5, Number(r.segundos) || 120);
+      avisoHasta = Date.now() + segundos * 1000;
+      try { localStorage.setItem(CLAVE_AVISO, String(avisoHasta)); } catch (e) { /* sin almacenamiento */ }
+      avisoOk = true;
+      avisoTexto = r.estado === 'ok'
+        ? `Listo, avisamos al personal de la Mesa ${menu.mesa}. En un momento te atienden.`
+        : 'Ya habíamos avisado al personal. En un momento te atienden.';
+    } else {
+      avisoOk = false;
+      avisoTexto = r && r.estado === 'expirado'
+        ? 'Este QR ya no está activo. Avísale al personal.'
+        : 'No se pudo avisar. Avísale al personal directamente.';
+    }
+  } catch (e) {
+    avisoOk = false;
+    avisoTexto = e.message;
+  }
+  actualizarBarra();
 }
 
 function pantallaEstado({ icono, titulo, texto, boton, extra }) {
@@ -300,6 +376,7 @@ function pantallaEstado({ icono, titulo, texto, boton, extra }) {
 
 function pintar() {
   const app = document.getElementById('app');
+  barra = null; // la vista del menú la vuelve a crear si es el QR de una mesa
   let contenido;
   if (vista === 'cargando') {
     contenido = el('section', { class: 'estado' }, el('div', { class: 'giro' }), el('p', null, 'Cargando el menú…'));
@@ -325,6 +402,7 @@ function pintar() {
     });
   }
   app.replaceChildren(...[contenido].flat().filter(Boolean));
+  actualizarBarra();
 }
 
 cargarMenu();
